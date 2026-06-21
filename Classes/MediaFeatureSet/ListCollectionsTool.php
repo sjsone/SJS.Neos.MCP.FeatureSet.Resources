@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet;
 
 use Neos\Flow\Annotations as Flow;
-use SJS\Flow\MCP\Domain\Connection\ServerContext;
-use Neos\Flow\Persistence\PersistenceManagerInterface;
 use Neos\Media\Domain\Model\AssetCollection;
 use Neos\Media\Domain\Repository\AssetCollectionRepository;
 use Neos\Media\Domain\Repository\AssetRepository;
+use Psr\Log\LoggerInterface;
+use SJS\Flow\MCP\Domain\Connection\ServerContext;
 use SJS\Flow\MCP\Domain\MCP\Tool;
 use SJS\Flow\MCP\Domain\MCP\Tool\Annotations;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
@@ -25,8 +25,8 @@ class ListCollectionsTool extends Tool implements ToolConstructor
     #[Flow\Inject]
     protected AssetRepository $assetRepository;
 
-    #[Flow\Inject]
-    protected PersistenceManagerInterface $persistenceManager;
+    #[Flow\Inject(name: "SJS.Flow.MCP:MCPLogger", lazy: false)]
+    protected LoggerInterface $logger;
 
     public function __construct(FeatureSetInterface $featureSet)
     {
@@ -51,11 +51,10 @@ class ListCollectionsTool extends Tool implements ToolConstructor
         foreach ($this->assetCollectionRepository->findAll() as $collection) {
             /** @var AssetCollection $collection */
             $tags = \array_map(fn($t) => $t->getLabel(), $collection->getTags()->toArray());
-            $collectionIdentifier = $this->persistenceManager->getIdentifierByObject($collection);
-            $result[$collectionIdentifier] = [
+            $result[$collection->getTitle()] = [
                 'title' => $collection->getTitle(),
                 'assetCount' => $this->assetRepository->countByAssetCollection($collection),
-                'tags' => $tags,
+                'tags' => \array_values($tags),
             ];
         }
         return Content::structuredWithFallback($result);

@@ -5,17 +5,18 @@ declare(strict_types=1);
 namespace SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet;
 
 use Neos\Flow\Annotations as Flow;
-use SJS\Flow\MCP\Domain\Connection\ServerContext;
-use Neos\Flow\Persistence\PersistenceManagerInterface;
 use Neos\Media\Domain\Model\Tag;
 use Neos\Media\Domain\Repository\AssetRepository;
 use Neos\Media\Domain\Repository\TagRepository;
+use Psr\Log\LoggerInterface;
+use SJS\Flow\MCP\Domain\Connection\ServerContext;
 use SJS\Flow\MCP\Domain\MCP\Tool;
 use SJS\Flow\MCP\Domain\MCP\Tool\Annotations;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
 use SJS\Flow\MCP\Domain\MCP\ToolConstructor;
 use SJS\Flow\MCP\FeatureSet\FeatureSetInterface;
 use SJS\Flow\MCP\JsonSchema\ObjectSchema;
+use SJS\Flow\MCP\JsonSchema\StringSchema;
 
 class ListTagsTool extends Tool implements ToolConstructor
 {
@@ -25,15 +26,17 @@ class ListTagsTool extends Tool implements ToolConstructor
     #[Flow\Inject]
     protected AssetRepository $assetRepository;
 
-    #[Flow\Inject]
-    protected PersistenceManagerInterface $persistenceManager;
+    #[Flow\Inject(name: "SJS.Flow.MCP:MCPLogger", lazy: false)]
+    protected LoggerInterface $logger;
 
     public function __construct(FeatureSetInterface $featureSet)
     {
         parent::__construct(
             name: 'list_tags',
-            description: 'Lists all tags with label, optional parent label, and asset count',
-            inputSchema: new ObjectSchema(),
+            description: 'Lists all tags with label, optional parent label, optional child labels, and asset count. Filterable by parent tag.',
+            inputSchema: new ObjectSchema(properties: [
+                'parent' => new StringSchema(description: 'Filter to only tags that are children of the given parent tag label'),
+            ]),
             annotations: new Annotations(
                 title: 'List Tags',
                 readOnlyHint: true
@@ -47,17 +50,19 @@ class ListTagsTool extends Tool implements ToolConstructor
      */
     public function run(ServerContext $serverContext, array $input): Content
     {
-        $result = [];
-        foreach ($this->tagRepository->findAll() as $tag) {
-            /** @var Tag $tag */
-            $tagIdentifier = $this->persistenceManager->getIdentifierByObject($tag);
-            if (!\is_string($tagIdentifier)) {
-                continue;
-            }
+        $tags = isset($input['parent']) && \is_string($input['parent'])
+            ? $this->tagRepository->findByParent($this->tagRepository->findOneByLabel($input['parent']))
+            : $this->tagRepository->findAll();
 
-            $result[$tagIdentifier] = [
+        $result = [];
+        foreach ($tags as $tag) {
+            /** @var Tag $tag */
+            $children = \array_map(fn($c) => $c->getLabel(), $tag->getChildren()->toArray());
+
+            $result[$tag->getLabel()] = [
                 'label' => $tag->getLabel(),
                 'parent' => $tag->getParent()?->getLabel(),
+                'children' => \array_values($children),
                 'assetCount' => $this->assetRepository->countByTag($tag),
             ];
         }

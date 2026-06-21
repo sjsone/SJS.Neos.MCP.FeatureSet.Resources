@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet;
 
 use Neos\Flow\Annotations as Flow;
-use SJS\Flow\MCP\Domain\Connection\ServerContext;
-use Neos\Flow\Persistence\PersistenceManagerInterface;
 use Neos\Flow\Persistence\QueryResultInterface;
 use Neos\Media\Domain\Model\Asset;
 use Neos\Media\Domain\Model\AssetCollection;
@@ -14,13 +12,16 @@ use Neos\Media\Domain\Model\Tag;
 use Neos\Media\Domain\Repository\AssetCollectionRepository;
 use Neos\Media\Domain\Repository\AssetRepository;
 use Neos\Media\Domain\Repository\TagRepository;
+use Psr\Log\LoggerInterface;
+use SJS\Flow\MCP\Domain\Connection\ServerContext;
 use SJS\Flow\MCP\Domain\MCP\Tool;
 use SJS\Flow\MCP\Domain\MCP\Tool\Annotations;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
-use SJS\Flow\MCP\JsonSchema\ObjectSchema;
-use SJS\Flow\MCP\JsonSchema\StringSchema;
 use SJS\Flow\MCP\Domain\MCP\ToolConstructor;
 use SJS\Flow\MCP\FeatureSet\FeatureSetInterface;
+use SJS\Flow\MCP\JsonSchema\IntegerSchema;
+use SJS\Flow\MCP\JsonSchema\ObjectSchema;
+use SJS\Flow\MCP\JsonSchema\StringSchema;
 
 class ListMediaTool extends Tool implements ToolConstructor
 {
@@ -33,17 +34,19 @@ class ListMediaTool extends Tool implements ToolConstructor
     #[Flow\Inject]
     protected AssetCollectionRepository $assetCollectionRepository;
 
-    #[Flow\Inject]
-    protected PersistenceManagerInterface $persistenceManager;
+    #[Flow\Inject(name: "SJS.Flow.MCP:MCPLogger", lazy: false)]
+    protected LoggerInterface $logger;
 
     public function __construct(FeatureSetInterface $featureSet)
     {
         parent::__construct(
-            name: 'media_list_media',
-            description: 'Lists all media assets; optionally filtered by tag (label) and/or collection (title)',
+            name: 'list_media',
+            description: 'Lists media assets, filterable by tag (label), collection (title), and/or search term matching title, filename, or caption.',
             inputSchema: new ObjectSchema(properties: [
                 'tag' => new StringSchema(description: 'Filter by tag label'),
                 'collection' => new StringSchema(description: 'Filter by asset collection title'),
+                'searchTerm' => new StringSchema(description: 'Search term to match against title, filename, or caption'),
+                'limit' => new IntegerSchema(description: 'Maximum number of results', default: 100),
             ]),
             annotations: new Annotations(
                 title: 'List Media Assets',
@@ -59,14 +62,20 @@ class ListMediaTool extends Tool implements ToolConstructor
     public function run(ServerContext $serverContext, array $input): Content
     {
         $tag = isset($input['tag']) ? $this->tagRepository->findOneByLabel($input['tag']) : null;
-
         $collection = $this->retrieveCollection($input);
+        $searchTerm = $input['searchTerm'] ?? null;
+        $limit = (int) ($input['limit'] ?? 100);
 
-        $assets = $this->resolveAssets($tag, $collection);
+        $assets = $this->resolveAssets($tag, $collection, $searchTerm);
 
         $result = [];
+        $count = 0;
         foreach ($assets as $asset) {
+            if ($count >= $limit) {
+                break;
+            }
             $result[$asset->getIdentifier()] = $this->assetToArray($asset);
+            $count++;
         }
 
         return Content::structuredWithFallback($result);
@@ -80,11 +89,24 @@ class ListMediaTool extends Tool implements ToolConstructor
         if (!isset($input['collection'])) {
             return null;
         }
-        return $this->assetCollectionRepository->findOneByTitle($input['collection']);
+        return $this->findCollectionByTitle($input['collection']);
     }
 
-    protected function resolveAssets(?Tag $tag, ?AssetCollection $collection): QueryResultInterface
+    protected function findCollectionByTitle(string $title): ?AssetCollection
     {
+        foreach ($this->assetCollectionRepository->findAll() as $collection) {
+            if ($collection instanceof AssetCollection && $collection->getTitle() === $title) {
+                return $collection;
+            }
+        }
+        return null;
+    }
+
+    protected function resolveAssets(?Tag $tag, ?AssetCollection $collection, ?string $searchTerm): QueryResultInterface
+    {
+        if ($searchTerm !== null && $searchTerm !== '') {
+            return $this->assetRepository->findBySearchTermOrTags($searchTerm, $tag !== null ? [$tag] : [], $collection);
+        }
         if ($tag !== null && $collection !== null) {
             return $this->assetRepository->findByTag($tag, $collection);
         }
@@ -102,14 +124,20 @@ class ListMediaTool extends Tool implements ToolConstructor
      */
     protected function assetToArray(Asset $asset): array
     {
+        $resource = $asset->getResource();
+        $fileSize = $resource->getFileSize();
+        if (\is_string($fileSize)) {
+            $fileSize = (int) $fileSize;
+        }
+
         $tags = [];
         foreach ($asset->getTags() as $tag) {
-            $tags[$this->persistenceManager->getIdentifierByObject($tag)] = $tag->getLabel();
+            $tags[] = $tag->getLabel();
         }
 
         $collections = [];
-        foreach ($asset->getAssetCollections() as $collection) {
-            $collections[$this->persistenceManager->getIdentifierByObject($collection)] = $collection->getTitle();
+        foreach ($asset->getAssetCollections() as $coll) {
+            $collections[] = $coll->getTitle();
         }
 
         return [
@@ -117,8 +145,8 @@ class ListMediaTool extends Tool implements ToolConstructor
             'title' => $asset->getTitle(),
             'caption' => $asset->getCaption(),
             'mediaType' => $asset->getMediaType(),
-            'filename' => $asset->getResource()->getFilename(),
-            'fileSize' => $asset->getResource()->getFileSize(),
+            'filename' => $resource->getFilename(),
+            'fileSize' => $fileSize,
             'tags' => $tags,
             'collections' => $collections,
         ];
