@@ -7,6 +7,7 @@ namespace SJS\Neos\MCP\FeatureSet\Resources;
 use Neos\Flow\Annotations as Flow;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
 use SJS\Flow\MCP\FeatureSet\AbstractFeatureSet;
+use SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet\DetailMediaTool;
 use SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet\CreateCollectionTool;
 use SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet\CreateTagTool;
 use SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet\DeleteAssetTool;
@@ -25,6 +26,7 @@ class MediaFeatureSet extends AbstractFeatureSet
     {
         // Read tools
         $this->addTool(ListMediaTool::class);
+        $this->addTool(DetailMediaTool::class);
         $this->addTool(ListCollectionsTool::class);
         $this->addTool(ListTagsTool::class);
 
