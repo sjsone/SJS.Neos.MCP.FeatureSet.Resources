@@ -53,14 +53,11 @@ class UploadMediaTool extends Tool implements ToolConstructor
     {
         parent::__construct(
             name: 'upload_media',
-            description: 'Uploads/creates a new media asset from a publicly accessible URL or a data URI (e.g. "data:image/png;base64,iVBORw..."). Exactly one of url or data must be provided. Optionally assigns tags (by label) and asset collections (by title) during creation.',
+            description: 'Uploads/creates a new media asset from a data URI (e.g. "data:image/png;base64,iVBORw..."). Optionally assigns tags (by label) and asset collections (by title) during creation.',
             inputSchema: new ObjectSchema(properties: [
-                'url' => new StringSchema(
-                    description: 'Publicly accessible URL of the file to import. Use this OR data, not both.'
-                ),
                 'data' => new StringSchema(
-                    description: 'Data URI containing the file content (e.g. "data:image/png;base64,iVBORw..."). Use this OR url, not both. Per MCP SEP-2356 file input direction.'
-                ),
+                    description: 'Data URI containing the file content (e.g. "data:image/png;base64,iVBORw..."). Per MCP SEP-2356 file input direction.'
+                )->required(),
                 'title' => new StringSchema(
                     description: 'Optional title for the asset. Defaults to the filename.'
                 ),
@@ -88,18 +85,14 @@ class UploadMediaTool extends Tool implements ToolConstructor
      */
     public function run(ServerContext $serverContext, array $input): Content
     {
-        $url = $input['url'] ?? null;
         $dataUri = $input['data'] ?? null;
         $title = $input['title'] ?? null;
         $caption = $input['caption'] ?? null;
         $tagLabels = $input['tags'] ?? [];
         $collectionTitles = $input['collections'] ?? [];
 
-        if ($url !== null && $dataUri !== null) {
-            return Content::text('Provide exactly one of url or data, not both.');
-        }
-        if ($url === null && $dataUri === null) {
-            return Content::text('Provide either url or data.');
+        if ($dataUri === null) {
+            return Content::text('Provide data as a data URI.');
         }
 
         $temporaryPath = tempnam(sys_get_temp_dir(), 'neos-mcp-upload-');
@@ -108,16 +101,10 @@ class UploadMediaTool extends Tool implements ToolConstructor
         }
 
         try {
-            if ($url !== null) {
-                $result = $this->downloadFromUrl($url);
-                $fileContent = $result['content'];
-                $filename = $result['filename'];
-            } else {
-                // data URI: "data:<mediatype>;base64,<data>" or "data:<mediatype>,<data>"
-                $parsed = $this->parseDataUri($dataUri);
-                $fileContent = $parsed['content'];
-                $filename = $parsed['filename'];
-            }
+            // data URI: "data:<mediatype>;base64,<data>" or "data:<mediatype>,<data>"
+            $parsed = $this->parseDataUri($dataUri);
+            $fileContent = $parsed['content'];
+            $filename = $parsed['filename'];
 
             if (file_put_contents($temporaryPath, $fileContent) === false) {
                 throw new \RuntimeException('Could not write content to temporary file');
@@ -193,63 +180,6 @@ class UploadMediaTool extends Tool implements ToolConstructor
             'message' => 'Asset uploaded successfully',
             'asset' => $this->assetToArray($asset),
         ]);
-    }
-
-    /**
-     * Download a file from a URL, deriving filename and extension from
-     * the Content-Type and Content-Disposition response headers.
-     *
-     * @return array{content: string, filename: string}
-     */
-    protected function downloadFromUrl(string $url): array
-    {
-        $context = stream_context_create([
-            'http' => [
-                'method' => 'GET',
-                'follow_location' => true,
-                'max_redirects' => 5,
-                'timeout' => 30,
-            ],
-        ]);
-
-        $content = @file_get_contents($url, false, $context);
-        if ($content === false) {
-            throw new \InvalidArgumentException("Could not download file from URL: {$url}");
-        }
-
-        $filename = 'asset';
-        $extension = '';
-
-        // Derive extension from Content-Type, filename from Content-Disposition.
-        // Only available for HTTP(S) URLs, not file:// URIs.
-        if (\str_starts_with($url, 'http')) {
-            foreach ($http_response_header as $header) {
-                if (\preg_match('/^Content-Type:\s*([^;\s]+)/i', $header, $matches)) {
-                    $mediaType = \trim($matches[1]);
-                    $extension = $this->mediaTypeToExtension($mediaType);
-                }
-                if (\preg_match('/filename[^;=\n]*=[\'"]?([^\'";\n]+)/i', $header, $matches)) {
-                    $filename = \basename(\trim($matches[1], '"\''));
-                }
-            }
-        }
-
-        // Fall back to URL path basename
-        $urlPath = \parse_url($url, PHP_URL_PATH);
-        $urlBasename = \is_string($urlPath) ? \basename($urlPath) : 'asset';
-        if ($filename === 'asset' || $filename === '') {
-            $filename = $urlBasename;
-        }
-
-        // If filename has no extension, append one from Content-Type
-        if ($extension !== '' && !\str_contains($filename, '.')) {
-            $filename .= '.' . $extension;
-        }
-
-        return [
-            'content' => $content,
-            'filename' => $filename,
-        ];
     }
 
     /**
