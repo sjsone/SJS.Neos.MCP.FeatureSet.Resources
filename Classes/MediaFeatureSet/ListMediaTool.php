@@ -41,11 +41,11 @@ class ListMediaTool extends Tool implements ToolConstructor
     {
         parent::__construct(
             name: 'list_media',
-            description: 'Lists media assets, filterable by tag (label), collection (title), and/or search term matching title, filename, or caption.',
+            description: 'Lists media assets, filterable by tag (label), collection (title) and/or search term matching title, filename or caption.',
             inputSchema: new ObjectSchema(properties: [
                 'tag' => new StringSchema(description: 'Filter by tag label'),
                 'collection' => new StringSchema(description: 'Filter by asset collection title'),
-                'searchTerm' => new StringSchema(description: 'Search term to match against title, filename, or caption'),
+                'searchTerm' => new StringSchema(description: 'Search term to match against title, filename or caption'),
                 'limit' => new IntegerSchema(description: 'Maximum number of results', default: 100),
             ]),
             annotations: new Annotations(

@@ -33,7 +33,7 @@ class ListTagsTool extends Tool implements ToolConstructor
     {
         parent::__construct(
             name: 'list_tags',
-            description: 'Lists all tags with label, optional parent label, optional child labels, and asset count. Filterable by parent tag.',
+            description: 'Lists all tags with label, optional parent label, optional child labels and asset count. Filterable by parent tag.',
             inputSchema: new ObjectSchema(properties: [
                 'parent' => new StringSchema(description: 'Filter to only tags that are children of the given parent tag label'),
             ]),

@@ -40,7 +40,7 @@ class UpdateAssetTool extends Tool implements ToolConstructor
     {
         parent::__construct(
             name: 'update_asset',
-            description: 'Updates metadata, tags, and/or asset collection assignments on an existing media asset. Provide the asset identifier and any fields to update.',
+            description: 'Updates metadata, tags and/or asset collection assignments on an existing media asset. Provide the asset identifier and any fields to update.',
             inputSchema: new ObjectSchema(properties: [
                 'asset' => (new StringSchema(
                     description: 'The asset identifier (UUID) to update'

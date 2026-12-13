@@ -32,7 +32,7 @@ class ListCollectionsTool extends Tool implements ToolConstructor
     {
         parent::__construct(
             name: 'list_collections',
-            description: 'Lists all asset collections with title, asset count, and assigned tag labels',
+            description: 'Lists all asset collections with title, asset count and assigned tag labels',
             inputSchema: new ObjectSchema(),
             annotations: new Annotations(
                 title: 'List Asset Collections',
