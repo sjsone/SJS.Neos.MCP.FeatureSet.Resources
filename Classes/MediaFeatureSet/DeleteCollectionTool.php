@@ -25,6 +25,15 @@ class DeleteCollectionTool extends Tool implements ToolConstructor
     #[Flow\Inject(name: "SJS.Flow.MCP:MCPLogger", lazy: false)]
     protected LoggerInterface $logger;
 
+    public function initialize(ServerContext $serverContext): void
+    {
+        $titles = [];
+        foreach ($this->assetCollectionRepository->findAll() as $collection) {
+            $titles[] = $collection->getTitle();
+        }
+        $this->setArgumentEnum('title', $titles);
+    }
+
     public function __construct(FeatureSetInterface $featureSet)
     {
         parent::__construct(

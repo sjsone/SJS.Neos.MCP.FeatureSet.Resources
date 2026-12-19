@@ -25,6 +25,15 @@ class CreateTagTool extends Tool implements ToolConstructor
     #[Flow\Inject(name: "SJS.Flow.MCP:MCPLogger", lazy: false)]
     protected LoggerInterface $logger;
 
+    public function initialize(ServerContext $serverContext): void
+    {
+        $labels = [];
+        foreach ($this->tagRepository->findAll() as $tag) {
+            $labels[] = $tag->getLabel();
+        }
+        $this->setArgumentEnum('parent', $labels);
+    }
+
     public function __construct(FeatureSetInterface $featureSet)
     {
         parent::__construct(
