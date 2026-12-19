@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet;
 
+use Neos\Media\Domain\Model\Tag;
 use Neos\Flow\Annotations as Flow;
 use Neos\Media\Domain\Model\AssetCollection;
 use Neos\Media\Domain\Repository\AssetCollectionRepository;
@@ -49,8 +50,16 @@ class ListCollectionsTool extends Tool implements ToolConstructor
     {
         $result = [];
         foreach ($this->assetCollectionRepository->findAll() as $collection) {
-            /** @var AssetCollection $collection */
-            $tags = \array_map(fn($t) => $t->getLabel(), $collection->getTags()->toArray());
+            if (!$collection instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
+
+            $tags = \array_map(static function (mixed $tag): string {
+                if (!$tag instanceof Tag) {
+                    throw new \UnexpectedValueException('Expected a Tag entity.');
+                }
+                return $tag->getLabel();
+            }, $collection->getTags()->toArray());
             $result[$collection->getTitle()] = [
                 'title' => $collection->getTitle(),
                 'assetCount' => $this->assetRepository->countByAssetCollection($collection),

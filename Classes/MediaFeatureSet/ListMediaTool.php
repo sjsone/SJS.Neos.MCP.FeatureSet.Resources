@@ -17,6 +17,7 @@ use SJS\Flow\MCP\Domain\Connection\ServerContext;
 use SJS\Flow\MCP\Domain\MCP\Tool;
 use SJS\Flow\MCP\Domain\MCP\Tool\Annotations;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
+use SJS\Flow\MCP\Domain\MCP\Tool\Input;
 use SJS\Flow\MCP\Domain\MCP\ToolConstructor;
 use SJS\Flow\MCP\FeatureSet\FeatureSetInterface;
 use SJS\Flow\MCP\JsonSchema\IntegerSchema;
@@ -41,11 +42,17 @@ class ListMediaTool extends Tool implements ToolConstructor
     {
         $labels = [];
         foreach ($this->tagRepository->findAll() as $tag) {
+            if (!$tag instanceof Tag) {
+                throw new \UnexpectedValueException('Expected a Tag entity.');
+            }
             $labels[] = $tag->getLabel();
         }
         $this->setArgumentEnum('tag', $labels);
         $titles = [];
         foreach ($this->assetCollectionRepository->findAll() as $collection) {
+            if (!$collection instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
             $titles[] = $collection->getTitle();
         }
         $this->setArgumentEnum('collection', $titles);
@@ -75,16 +82,19 @@ class ListMediaTool extends Tool implements ToolConstructor
      */
     public function run(ServerContext $serverContext, array $input): Content
     {
-        $tag = isset($input['tag']) ? $this->tagRepository->findOneByLabel($input['tag']) : null;
+        $tag = isset($input['tag']) ? $this->tagRepository->findOneByLabel(Input::string($input['tag'], 'tag')) : null;
         $collection = $this->retrieveCollection($input);
-        $searchTerm = $input['searchTerm'] ?? null;
-        $limit = (int) ($input['limit'] ?? 100);
+        $searchTerm = Input::optionalString($input['searchTerm'] ?? null, 'searchTerm');
+        $limit = Input::integer($input['limit'] ?? 100, 'limit');
 
         $assets = $this->resolveAssets($tag, $collection, $searchTerm);
 
         $result = [];
         $count = 0;
         foreach ($assets as $asset) {
+            if (!$asset instanceof Asset) {
+                throw new \UnexpectedValueException('Expected a Asset entity.');
+            }
             if ($count >= $limit) {
                 break;
             }
@@ -103,13 +113,16 @@ class ListMediaTool extends Tool implements ToolConstructor
         if (!isset($input['collection'])) {
             return null;
         }
-        return $this->findCollectionByTitle($input['collection']);
+        return $this->findCollectionByTitle(Input::string($input['collection'], 'collection'));
     }
 
     protected function findCollectionByTitle(string $title): ?AssetCollection
     {
         foreach ($this->assetCollectionRepository->findAll() as $collection) {
-            if ($collection instanceof AssetCollection && $collection->getTitle() === $title) {
+            if (!$collection instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
+            if ($collection->getTitle() === $title) {
                 return $collection;
             }
         }
@@ -146,11 +159,17 @@ class ListMediaTool extends Tool implements ToolConstructor
 
         $tags = [];
         foreach ($asset->getTags() as $tag) {
+            if (!$tag instanceof Tag) {
+                throw new \UnexpectedValueException('Expected a Tag entity.');
+            }
             $tags[] = $tag->getLabel();
         }
 
         $collections = [];
         foreach ($asset->getAssetCollections() as $coll) {
+            if (!$coll instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
             $collections[] = $coll->getTitle();
         }
 

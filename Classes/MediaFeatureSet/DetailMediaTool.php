@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet;
 
+use Neos\Media\Domain\Model\AssetCollection;
+use Neos\Media\Domain\Model\Tag;
 use Neos\Flow\Annotations as Flow;
 use Neos\Media\Domain\Model\Asset;
 use Neos\Media\Domain\Repository\AssetRepository;
@@ -11,6 +13,7 @@ use SJS\Flow\MCP\Domain\Connection\ServerContext;
 use SJS\Flow\MCP\Domain\MCP\Tool;
 use SJS\Flow\MCP\Domain\MCP\Tool\Annotations;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
+use SJS\Flow\MCP\Domain\MCP\Tool\Input;
 use SJS\Flow\MCP\Domain\MCP\ToolConstructor;
 use SJS\Flow\MCP\FeatureSet\FeatureSetInterface;
 use SJS\Flow\MCP\JsonSchema\ObjectSchema;
@@ -44,6 +47,8 @@ class DetailMediaTool extends Tool implements ToolConstructor
      */
     public function run(ServerContext $serverContext, array $input): Content
     {
+        $input['asset'] = Input::string($input['asset'] ?? null, 'asset');
+
         $asset = $this->assetRepository->findByIdentifier($input['asset']);
         if (!$asset instanceof Asset) {
             return Content::text("Asset not found: {$input['asset']}");
@@ -65,11 +70,17 @@ class DetailMediaTool extends Tool implements ToolConstructor
 
         $tags = [];
         foreach ($asset->getTags() as $tag) {
+            if (!$tag instanceof Tag) {
+                throw new \UnexpectedValueException('Expected a Tag entity.');
+            }
             $tags[] = $tag->getLabel();
         }
 
         $collections = [];
         foreach ($asset->getAssetCollections() as $coll) {
+            if (!$coll instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
             $collections[] = $coll->getTitle();
         }
 

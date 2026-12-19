@@ -12,6 +12,7 @@ use SJS\Flow\MCP\Domain\Connection\ServerContext;
 use SJS\Flow\MCP\Domain\MCP\Tool;
 use SJS\Flow\MCP\Domain\MCP\Tool\Annotations;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
+use SJS\Flow\MCP\Domain\MCP\Tool\Input;
 use SJS\Flow\MCP\Domain\MCP\ToolConstructor;
 use SJS\Flow\MCP\FeatureSet\FeatureSetInterface;
 use SJS\Flow\MCP\JsonSchema\ObjectSchema;
@@ -48,6 +49,8 @@ class DeleteAssetTool extends Tool implements ToolConstructor
      */
     public function run(ServerContext $serverContext, array $input): Content
     {
+        $input['asset'] = Input::string($input['asset'] ?? null, 'asset');
+
         $asset = $this->assetRepository->findByIdentifier($input['asset']);
         if (!$asset instanceof Asset) {
             return Content::text("Asset not found: {$input['asset']}");

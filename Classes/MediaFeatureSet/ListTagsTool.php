@@ -33,6 +33,9 @@ class ListTagsTool extends Tool implements ToolConstructor
     {
         $labels = [];
         foreach ($this->tagRepository->findAll() as $tag) {
+            if (!$tag instanceof Tag) {
+                throw new \UnexpectedValueException('Expected a Tag entity.');
+            }
             $labels[] = $tag->getLabel();
         }
         $this->setArgumentEnum('parent', $labels);
@@ -65,8 +68,16 @@ class ListTagsTool extends Tool implements ToolConstructor
 
         $result = [];
         foreach ($tags as $tag) {
-            /** @var Tag $tag */
-            $children = \array_map(fn($c) => $c->getLabel(), $tag->getChildren()->toArray());
+            if (!$tag instanceof Tag) {
+                throw new \UnexpectedValueException('Expected a Tag entity.');
+            }
+
+            $children = \array_map(static function (mixed $child): string {
+                if (!$child instanceof Tag) {
+                    throw new \UnexpectedValueException('Expected a Tag entity.');
+                }
+                return $child->getLabel();
+            }, $tag->getChildren()->toArray());
 
             $result[$tag->getLabel()] = [
                 'label' => $tag->getLabel(),

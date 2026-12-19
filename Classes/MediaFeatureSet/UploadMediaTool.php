@@ -20,6 +20,7 @@ use SJS\Flow\MCP\Domain\Connection\ServerContext;
 use SJS\Flow\MCP\Domain\MCP\Tool;
 use SJS\Flow\MCP\Domain\MCP\Tool\Annotations;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
+use SJS\Flow\MCP\Domain\MCP\Tool\Input;
 use SJS\Flow\MCP\Domain\MCP\ToolConstructor;
 use SJS\Flow\MCP\FeatureSet\FeatureSetInterface;
 use SJS\Flow\MCP\JsonSchema\ArraySchema;
@@ -85,9 +86,9 @@ class UploadMediaTool extends Tool implements ToolConstructor
      */
     public function run(ServerContext $serverContext, array $input): Content
     {
-        $dataUri = $input['data'] ?? null;
-        $title = $input['title'] ?? null;
-        $caption = $input['caption'] ?? null;
+        $dataUri = Input::optionalString($input['data'] ?? null, 'data');
+        $title = Input::optionalString($input['title'] ?? null, 'title');
+        $caption = Input::optionalString($input['caption'] ?? null, 'caption');
         $tagLabels = $input['tags'] ?? [];
         $collectionTitles = $input['collections'] ?? [];
 
@@ -242,7 +243,10 @@ class UploadMediaTool extends Tool implements ToolConstructor
     protected function findCollectionByTitle(string $title): ?AssetCollection
     {
         foreach ($this->assetCollectionRepository->findAll() as $collection) {
-            if ($collection instanceof AssetCollection && $collection->getTitle() === $title) {
+            if (!$collection instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
+            if ($collection->getTitle() === $title) {
                 return $collection;
             }
         }
@@ -262,11 +266,17 @@ class UploadMediaTool extends Tool implements ToolConstructor
 
         $tags = [];
         foreach ($asset->getTags() as $tag) {
+            if (!$tag instanceof Tag) {
+                throw new \UnexpectedValueException('Expected a Tag entity.');
+            }
             $tags[] = $tag->getLabel();
         }
 
         $collections = [];
         foreach ($asset->getAssetCollections() as $collection) {
+            if (!$collection instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
             $collections[] = $collection->getTitle();
         }
 

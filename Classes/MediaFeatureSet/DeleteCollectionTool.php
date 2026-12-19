@@ -12,6 +12,7 @@ use SJS\Flow\MCP\Domain\Connection\ServerContext;
 use SJS\Flow\MCP\Domain\MCP\Tool;
 use SJS\Flow\MCP\Domain\MCP\Tool\Annotations;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
+use SJS\Flow\MCP\Domain\MCP\Tool\Input;
 use SJS\Flow\MCP\Domain\MCP\ToolConstructor;
 use SJS\Flow\MCP\FeatureSet\FeatureSetInterface;
 use SJS\Flow\MCP\JsonSchema\ObjectSchema;
@@ -29,6 +30,9 @@ class DeleteCollectionTool extends Tool implements ToolConstructor
     {
         $titles = [];
         foreach ($this->assetCollectionRepository->findAll() as $collection) {
+            if (!$collection instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
             $titles[] = $collection->getTitle();
         }
         $this->setArgumentEnum('title', $titles);
@@ -57,6 +61,8 @@ class DeleteCollectionTool extends Tool implements ToolConstructor
      */
     public function run(ServerContext $serverContext, array $input): Content
     {
+        $input['title'] = Input::string($input['title'] ?? null, 'title');
+
         $title = $input['title'];
 
         $collection = $this->findCollectionByTitle($title);
@@ -75,7 +81,10 @@ class DeleteCollectionTool extends Tool implements ToolConstructor
     protected function findCollectionByTitle(string $title): ?AssetCollection
     {
         foreach ($this->assetCollectionRepository->findAll() as $collection) {
-            if ($collection instanceof AssetCollection && $collection->getTitle() === $title) {
+            if (!$collection instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
+            if ($collection->getTitle() === $title) {
                 return $collection;
             }
         }

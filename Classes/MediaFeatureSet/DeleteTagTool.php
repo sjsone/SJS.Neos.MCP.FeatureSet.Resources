@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SJS\Neos\MCP\FeatureSet\Resources\MediaFeatureSet;
 
+use Neos\Media\Domain\Model\Asset;
+use Neos\Media\Domain\Model\AssetCollection;
+use Neos\Media\Domain\Model\Tag;
 use Neos\Flow\Annotations as Flow;
 use Neos\Media\Domain\Repository\AssetRepository;
 use Neos\Media\Domain\Repository\TagRepository;
@@ -12,6 +15,7 @@ use SJS\Flow\MCP\Domain\Connection\ServerContext;
 use SJS\Flow\MCP\Domain\MCP\Tool;
 use SJS\Flow\MCP\Domain\MCP\Tool\Annotations;
 use SJS\Flow\MCP\Domain\MCP\Tool\Content;
+use SJS\Flow\MCP\Domain\MCP\Tool\Input;
 use SJS\Flow\MCP\Domain\MCP\ToolConstructor;
 use SJS\Flow\MCP\FeatureSet\FeatureSetInterface;
 use SJS\Flow\MCP\JsonSchema\ObjectSchema;
@@ -32,6 +36,9 @@ class DeleteTagTool extends Tool implements ToolConstructor
     {
         $labels = [];
         foreach ($this->tagRepository->findAll() as $tag) {
+            if (!$tag instanceof Tag) {
+                throw new \UnexpectedValueException('Expected a Tag entity.');
+            }
             $labels[] = $tag->getLabel();
         }
         $this->setArgumentEnum('label', $labels);
@@ -60,6 +67,8 @@ class DeleteTagTool extends Tool implements ToolConstructor
      */
     public function run(ServerContext $serverContext, array $input): Content
     {
+        $input['label'] = Input::string($input['label'] ?? null, 'label');
+
         $label = $input['label'];
 
         $tag = $this->tagRepository->findOneByLabel($label);
@@ -70,12 +79,18 @@ class DeleteTagTool extends Tool implements ToolConstructor
         // Detach the tag from all assets that use it
         $assets = $this->assetRepository->findByTag($tag);
         foreach ($assets as $asset) {
+            if (!$asset instanceof Asset) {
+                throw new \UnexpectedValueException('Expected a Asset entity.');
+            }
             $asset->removeTag($tag);
             $this->assetRepository->update($asset);
         }
 
         // Detach from all asset collections
         foreach ($tag->getAssetCollections() as $collection) {
+            if (!$collection instanceof AssetCollection) {
+                throw new \UnexpectedValueException('Expected a AssetCollection entity.');
+            }
             $collection->removeTag($tag);
             // AssetCollectionRepository update happens via the entity manager
         }
@@ -83,6 +98,9 @@ class DeleteTagTool extends Tool implements ToolConstructor
         // Re-parent children to the tag's parent
         $parent = $tag->getParent();
         foreach ($tag->getChildren() as $child) {
+            if (!$child instanceof Tag) {
+                throw new \UnexpectedValueException('Expected a Tag entity.');
+            }
             if ($parent !== null) {
                 $child->setParent($parent);
             }
